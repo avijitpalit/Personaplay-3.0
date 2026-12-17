@@ -1,3 +1,9 @@
+function stripJsonBleed(value) {
+  return String(value || '')
+    .replace(/\s*(?:[}\]]\s*){2,}(?:["'`]\s*)?$/g, '')
+    .trimEnd();
+}
+
 function renderInline(segment, key) {
   if (segment.startsWith('**') && segment.endsWith('**') && segment.length > 4) {
     return <strong key={key}>{segment.slice(2, -2)}</strong>;
@@ -16,7 +22,7 @@ function renderSpeech(text, keyPrefix) {
 }
 
 export default function MessageText({ text }) {
-  const parts = String(text || '').split(/(\([^()]*\))/g).filter(Boolean);
+  const parts = stripJsonBleed(text).split(/(\([^()]*\))/g).filter(Boolean);
 
   return (
     <>

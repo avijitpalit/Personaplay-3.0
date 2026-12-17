@@ -16,6 +16,12 @@ export const IMAGE_MODELS = [
     label: 'Z-Image-Turbo · Venice AI',
     provider: 'Venice',
     description: 'Venice-hosted Z-Image-Turbo. Venice returns a portrait frame that is cropped to the app’s exact 9:16 720×1280 output.'
+  },
+  {
+    id: 'kie-z-image',
+    label: 'Z-Image · Kie.ai',
+    provider: 'Kie.ai',
+    description: 'Kie.ai Z-Image jobs. Uses 9:16 output with the NSFW checker disabled; queued jobs can take longer.'
   }
 ];
 
