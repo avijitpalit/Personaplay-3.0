@@ -5,6 +5,7 @@ import {
   BookOpen,
   Eye,
   EyeOff,
+  Languages,
   LoaderCircle,
   Menu,
   RefreshCw,
@@ -24,6 +25,7 @@ import SceneBackdrop from './SceneBackdrop.jsx';
 import SceneViewer from './SceneViewer.jsx';
 import DebugLogs from './DebugLogs.jsx';
 import { settingContextFor, scenePromptForStory } from '../lib/session.js';
+import { languageAssist } from '../lib/api.js';
 
 function CastPanel({ session, onNewStory, onClose, isOpen }) {
   const { story, characters } = session;
@@ -241,6 +243,7 @@ export default function Chat({
   onClearLogs,
   onLog,
   imageModel,
+  languageModel,
   onOpenSettings
 }) {
   const { story, characters, messages } = session;
@@ -252,9 +255,15 @@ export default function Chat({
   const [sceneImageRefreshKey, setSceneImageRefreshKey] = useState(0);
   const [sceneViewerOpen, setSceneViewerOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+  const [selectedText, setSelectedText] = useState('');
+  const [assistLoading, setAssistLoading] = useState('');
+  const [assistResult, setAssistResult] = useState(null);
+  const [assistError, setAssistError] = useState('');
+  const [refineNotice, setRefineNotice] = useState(null);
   const scrollAreaRef = useRef(null);
   const endRef = useRef(null);
   const textareaRef = useRef(null);
+  const assistAbortRef = useRef(null);
   const characterMap = new Map(characters.map((character) => [character.id, character]));
   const sceneImagePrompt = session.sceneImagePrompt || scenePromptForStory(story);
   const sceneSettingContext = settingContextFor(story);
@@ -281,12 +290,86 @@ export default function Chat({
     return () => window.removeEventListener('keydown', close);
   }, [castOpen]);
 
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+      const value = selection.toString().trim();
+      if (!value) return;
+      const node = selection.anchorNode;
+      const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+      if (!element?.closest('.chat-scroll')) return;
+      setSelectedText(value.slice(0, 4000));
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, []);
+
+  useEffect(() => () => assistAbortRef.current?.abort(), []);
+
   const submit = () => {
     const body = draft.trim();
     if (!body || isReplying) return;
+    assistAbortRef.current?.abort();
+    assistAbortRef.current = null;
+    setAssistLoading('');
+    setAssistResult(null);
+    setAssistError('');
+    setRefineNotice(null);
+    setSelectedText('');
     setDraft('');
     setCastOpen(false);
     onSend(body);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const runAssist = async (action) => {
+    if (assistLoading) return;
+    const source = action === 'translate' ? selectedText.trim() : draft.trim();
+    if (!source) return;
+
+    assistAbortRef.current?.abort();
+    const controller = new AbortController();
+    assistAbortRef.current = controller;
+    setAssistLoading(action);
+    setAssistError('');
+    setAssistResult(null);
+
+    try {
+      const data = await languageAssist(
+        { action, text: source, languageModel },
+        { signal: controller.signal }
+      );
+      const result = typeof data?.result === 'string' ? data.result.trim() : '';
+      if (!result) throw new Error('The language assistant returned an empty result.');
+
+      if (action === 'translate') {
+        setAssistResult({ source, result });
+      } else {
+        setDraft(result.slice(0, 1200));
+        setRefineNotice({ original: source });
+        requestAnimationFrame(() => textareaRef.current?.focus());
+      }
+    } catch (error) {
+      if (error?.name === 'AbortError') return;
+      const message = error?.message || 'The language assistant could not finish. Try again.';
+      if (action === 'translate') {
+        setAssistResult({ source, error: message });
+      } else {
+        setAssistError(message);
+      }
+    } finally {
+      if (assistAbortRef.current === controller) {
+        assistAbortRef.current = null;
+        setAssistLoading('');
+      }
+    }
+  };
+
+  const undoRefine = () => {
+    if (!refineNotice) return;
+    setDraft(refineNotice.original);
+    setRefineNotice(null);
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
 
@@ -435,6 +518,37 @@ export default function Chat({
 
         <div className="composer-area">
           <div className="composer-inner">
+            {refineNotice && (
+              <div className="assist-notice" role="status">
+                <Sparkles size={13} aria-hidden="true" />
+                <span>Refined in US English</span>
+                <button className="assist-notice__action" type="button" onClick={undoRefine}>
+                  Undo
+                </button>
+                <button
+                  className="assist-notice__close"
+                  type="button"
+                  onClick={() => setRefineNotice(null)}
+                  aria-label="Dismiss refinement notice"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {assistError && (
+              <div className="assist-notice assist-notice--error" role="alert">
+                <AlertCircle size={13} aria-hidden="true" />
+                <span>{assistError}</span>
+                <button
+                  className="assist-notice__close"
+                  type="button"
+                  onClick={() => setAssistError('')}
+                  aria-label="Dismiss language assistant error"
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {error && (
               <div className="alert alert--composer" role="alert">
                 <AlertCircle size={17} aria-hidden="true" />
@@ -470,7 +584,11 @@ export default function Chat({
                 id="scene-input"
                 className="composer__input"
                 value={draft}
-                onChange={(event) => setDraft(event.target.value.slice(0, 1200))}
+                onChange={(event) => {
+                  setDraft(event.target.value.slice(0, 1200));
+                  if (refineNotice) setRefineNotice(null);
+                  if (assistError) setAssistError('');
+                }}
                 onKeyDown={handleKeyDown}
                 placeholder={isReplying ? 'Let the scene unfold…' : 'What do you do?'}
                 rows={1}
@@ -521,6 +639,73 @@ export default function Chat({
             </button>
           )}
         </div>
+      )}
+
+      {!sceneViewerOpen && (
+        <div className="chat-assist" aria-label="Language tools">
+          <button
+            className={`assist-button${selectedText ? ' is-ready' : ''}`}
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => runAssist('translate')}
+            disabled={!selectedText || Boolean(assistLoading)}
+            aria-label="Explain the selected text in Bengali"
+            aria-busy={assistLoading === 'translate'}
+            title="Explain selected text in Bengali"
+          >
+            {assistLoading === 'translate' ? (
+              <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
+            ) : (
+              <Languages size={18} aria-hidden="true" />
+            )}
+            <span className="assist-button__caption" lang="bn">বাংলা</span>
+          </button>
+          <button
+            className="assist-button"
+            type="button"
+            onClick={() => runAssist('refine')}
+            disabled={!draft.trim() || Boolean(assistLoading)}
+            aria-label="Refine your reply in US English"
+            aria-busy={assistLoading === 'refine'}
+            title="Refine reply in US English"
+          >
+            {assistLoading === 'refine' ? (
+              <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
+            ) : (
+              <Sparkles size={18} aria-hidden="true" />
+            )}
+            <span className="assist-button__caption">US EN</span>
+          </button>
+        </div>
+      )}
+
+      {assistResult && !sceneViewerOpen && (
+        <aside className="assist-result" aria-label="Meaning in Bengali">
+          <header className="assist-result__header">
+            <div>
+              <span className="assist-result__eyebrow">Selected text</span>
+              <h3 lang="bn">বাংলায় অর্থ</h3>
+            </div>
+            <button
+              className="assist-result__close"
+              type="button"
+              onClick={() => setAssistResult(null)}
+              aria-label="Close Bengali meaning"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </header>
+          <blockquote className="assist-result__source">
+            “{assistResult.source.length > 220 ? `${assistResult.source.slice(0, 220)}…` : assistResult.source}”
+          </blockquote>
+          {assistResult.error ? (
+            <p className="assist-result__error">{assistResult.error}</p>
+          ) : (
+            <p className="assist-result__text" lang="bn" aria-live="polite">
+              {assistResult.result}
+            </p>
+          )}
+        </aside>
       )}
 
       <DebugLogs

@@ -50,3 +50,7 @@ export function continueStory({ story, characters, messages, languageModel }, { 
 export function createScenePrompt({ story, characters, messages, languageModel }, { signal } = {}) {
   return request('/api/scene-prompt', { story, characters, messages, languageModel }, { signal });
 }
+
+export function languageAssist({ action, text, languageModel }, { signal } = {}) {
+  return request('/api/language-assist', { action, text, languageModel }, { signal });
+}

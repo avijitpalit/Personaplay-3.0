@@ -583,6 +583,7 @@ export default function App() {
           onClearLogs={() => setLogs([])}
           onLog={addLog}
           imageModel={imageModel}
+          languageModel={languageModel}
           onOpenSettings={() => setSettingsOpen(true)}
         />
         {settingsPanel}
