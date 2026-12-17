@@ -3632,7 +3632,7 @@ em {
   }
 
   .chat-scroll {
-    padding: 26px 80px 8px 18px;
+    padding: 26px 58px 8px 18px;
   }
 
   .chapter-opening {
@@ -4564,11 +4564,25 @@ em {
   gap: 6px;
 }
 
+.scene-controls__language,
+.scene-controls__retry-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.scene-controls__language.is-hidden,
+.scene-controls__retry-wrap.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .scene-controls__button {
-  width: 44px;
-  height: 44px;
+  width: 50px;
+  height: 50px;
   border-right: 0;
-  border-radius: 22px 0 0 22px;
+  border-radius: 25px 0 0 25px;
 }
 
 .scene-controls__button.is-ready {
@@ -4599,9 +4613,9 @@ em {
 
 .assist-result {
   top: 50%;
-  right: 58px;
+  right: 62px;
   bottom: auto;
-  width: min(350px, calc(100vw - 78px));
+  width: min(350px, calc(100vw - 82px));
   max-height: min(58vh, 440px);
   transform: translateY(-50%);
 }
@@ -4612,20 +4626,20 @@ em {
   }
 
   .scene-controls__button {
-    width: 42px;
-    height: 42px;
-    border-radius: 21px 0 0 21px;
+    width: 52px;
+    height: 52px;
+    border-radius: 26px 0 0 26px;
   }
 
   .chat-scroll {
-    padding-right: 72px;
+    padding-right: 58px;
   }
 
   .assist-result {
     top: 50%;
-    right: 54px;
+    right: 62px;
     bottom: auto;
-    width: calc(100vw - 70px);
+    width: calc(100vw - 78px);
     max-height: 44vh;
     padding: 14px 15px 16px;
   }
