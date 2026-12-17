@@ -612,72 +612,67 @@ export default function Chat({
         </div>
       </main>
 
-      {(sceneImageUrl || sceneImageStatus === 'error') && (
-        <div className="scene-controls">
-          {sceneImageUrl && (
-            <button
-              className={`scene-controls__button${sceneViewerOpen ? ' is-active' : ''}`}
-              type="button"
-              onClick={() => setSceneViewerOpen((current) => !current)}
-              aria-label={sceneViewerOpen ? 'Hide the full scene image' : 'Show the full scene image'}
-              aria-pressed={sceneViewerOpen}
-              title={sceneViewerOpen ? 'Hide full image' : 'Show full image'}
-            >
-              {sceneViewerOpen ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-            </button>
-          )}
-          {sceneImageStatus === 'error' && (
-            <button
-              className="scene-controls__retry"
-              type="button"
-              onClick={() => setSceneImageRefreshKey((current) => current + 1)}
-              aria-label="Regenerate scene image"
-              title="Regenerate scene image"
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              <span>Retry</span>
-            </button>
-          )}
-        </div>
-      )}
-
-      {!sceneViewerOpen && (
-        <div className="chat-assist" aria-label="Language tools">
+      <div className="scene-controls" aria-label="Scene and language tools">
+        {sceneImageUrl && (
           <button
-            className={`assist-button${selectedText ? ' is-ready' : ''}`}
+            className={`scene-controls__button${sceneViewerOpen ? ' is-active' : ''}`}
             type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => runAssist('translate')}
-            disabled={!selectedText || Boolean(assistLoading)}
-            aria-label="Explain the selected text in Bengali"
-            aria-busy={assistLoading === 'translate'}
-            title="Explain selected text in Bengali"
+            onClick={() => setSceneViewerOpen((current) => !current)}
+            aria-label={sceneViewerOpen ? 'Hide the full scene image' : 'Show the full scene image'}
+            aria-pressed={sceneViewerOpen}
+            title={sceneViewerOpen ? 'Hide full image' : 'Show full image'}
           >
-            {assistLoading === 'translate' ? (
-              <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
-            ) : (
-              <Languages size={18} aria-hidden="true" />
-            )}
-            <span className="assist-button__caption" lang="bn">বাংলা</span>
+            {sceneViewerOpen ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
           </button>
+        )}
+        {!sceneViewerOpen && (
+          <>
+            <button
+              className={`scene-controls__button${selectedText ? ' is-ready' : ''}`}
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => runAssist('translate')}
+              disabled={!selectedText || Boolean(assistLoading)}
+              aria-label="Explain the selected text in Bengali"
+              aria-busy={assistLoading === 'translate'}
+              title="Explain selected text in Bengali"
+            >
+              {assistLoading === 'translate' ? (
+                <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
+              ) : (
+                <Languages size={18} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              className="scene-controls__button"
+              type="button"
+              onClick={() => runAssist('refine')}
+              disabled={!draft.trim() || Boolean(assistLoading)}
+              aria-label="Refine your reply in US English"
+              aria-busy={assistLoading === 'refine'}
+              title="Refine reply in US English"
+            >
+              {assistLoading === 'refine' ? (
+                <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
+              ) : (
+                <Sparkles size={18} aria-hidden="true" />
+              )}
+            </button>
+          </>
+        )}
+        {sceneImageStatus === 'error' && !sceneViewerOpen && (
           <button
-            className="assist-button"
+            className="scene-controls__retry"
             type="button"
-            onClick={() => runAssist('refine')}
-            disabled={!draft.trim() || Boolean(assistLoading)}
-            aria-label="Refine your reply in US English"
-            aria-busy={assistLoading === 'refine'}
-            title="Refine reply in US English"
+            onClick={() => setSceneImageRefreshKey((current) => current + 1)}
+            aria-label="Regenerate scene image"
+            title="Regenerate scene image"
           >
-            {assistLoading === 'refine' ? (
-              <LoaderCircle className="assist-spinner" size={18} aria-hidden="true" />
-            ) : (
-              <Sparkles size={18} aria-hidden="true" />
-            )}
-            <span className="assist-button__caption">US EN</span>
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>Retry</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {assistResult && !sceneViewerOpen && (
         <aside className="assist-result" aria-label="Meaning in Bengali">

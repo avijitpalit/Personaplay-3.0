@@ -4380,131 +4380,7 @@ em {
 
 /* Language assist -------------------------------------------------- */
 
-.chat-assist {
-  position: fixed;
-  right: clamp(8px, 2.2vw, 20px);
-  bottom: clamp(178px, 21vh, 210px);
-  z-index: 86;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  pointer-events: none;
-}
-
-.chat-assist > * {
-  pointer-events: auto;
-}
-
-.assist-button {
-  position: relative;
-  width: 62px;
-  height: 72px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #052e45;
-  cursor: pointer;
-  transition: opacity 160ms ease, filter 160ms ease;
-}
-
-.assist-button::before {
-  content: '';
-  position: absolute;
-  top: 9px;
-  left: 50%;
-  width: 39px;
-  height: 39px;
-  transform: translateX(-50%) rotate(45deg);
-  border: 1px solid rgba(212, 244, 255, 0.72);
-  border-radius: 0 50% 50% 50%;
-  background: linear-gradient(135deg, #d9f7ff 0%, #72cdf4 35%, #2f85d8 72%, #174c9a 100%);
-  box-shadow:
-    0 9px 22px rgba(27, 119, 206, 0.34),
-    inset 3px 3px 7px rgba(255, 255, 255, 0.55),
-    inset -3px -5px 8px rgba(10, 55, 121, 0.22);
-  transition: transform 180ms var(--ease-out), box-shadow 180ms ease;
-}
-
-.assist-button::after {
-  content: '';
-  position: absolute;
-  top: 15px;
-  left: 50%;
-  width: 14px;
-  height: 14px;
-  transform: translateX(-50%) rotate(45deg);
-  border-radius: 0 50% 50% 50%;
-  background: rgba(255, 255, 255, 0.33);
-  filter: blur(0.3px);
-  pointer-events: none;
-}
-
-.assist-button > svg,
-.assist-button > .assist-spinner {
-  position: absolute;
-  top: 19px;
-  left: 50%;
-  z-index: 2;
-  transform: translateX(-50%);
-  color: #052e45;
-  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.18));
-}
-
-.assist-button .assist-spinner {
-  animation: spinSimple 1s linear infinite;
-}
-
-.assist-button__caption {
-  position: absolute;
-  top: 62px;
-  left: -4px;
-  right: -4px;
-  z-index: 2;
-  color: #9ec6d9;
-  font-family: var(--sans);
-  font-size: 7px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.assist-button__caption[lang='bn'] {
-  font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', 'Bangla', sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.assist-button:hover::before {
-  transform: translateX(-50%) rotate(45deg) scale(1.06);
-  box-shadow:
-    0 11px 27px rgba(42, 148, 229, 0.44),
-    inset 3px 3px 7px rgba(255, 255, 255, 0.62),
-    inset -3px -5px 8px rgba(10, 55, 121, 0.22);
-}
-
-.assist-button.is-ready::before {
-  box-shadow:
-    0 0 0 3px rgba(127, 213, 250, 0.11),
-    0 10px 27px rgba(44, 153, 236, 0.48),
-    inset 3px 3px 7px rgba(255, 255, 255, 0.6),
-    inset -3px -5px 8px rgba(10, 55, 121, 0.22);
-}
-
-.assist-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.46;
-  filter: saturate(0.55);
-}
-
-.assist-button:focus-visible::before {
-  outline: 2px solid rgba(190, 237, 255, 0.9);
-  outline-offset: 3px;
-}
+/* Bengali meaning result panel ------------------------------- */
 
 .assist-notice {
   display: flex;
@@ -4667,38 +4543,6 @@ em {
 }
 
 @media (max-width: 760px) {
-  .chat-assist {
-    right: 9px;
-    bottom: 178px;
-    gap: 4px;
-  }
-
-  .assist-button {
-    width: 56px;
-    height: 69px;
-  }
-
-  .assist-button::before {
-    top: 9px;
-    width: 36px;
-    height: 36px;
-  }
-
-  .assist-button::after {
-    top: 15px;
-    width: 13px;
-    height: 13px;
-  }
-
-  .assist-button > svg,
-  .assist-button > .assist-spinner {
-    top: 18px;
-  }
-
-  .assist-button__caption {
-    top: 59px;
-  }
-
   .assist-result {
     right: 10px;
     bottom: 328px;
@@ -4709,5 +4553,80 @@ em {
 
   .assist-result__text {
     font-size: 16px;
+  }
+}
+
+/* Scene controls attached to the right edge ----------------------- */
+
+.scene-controls {
+  right: 0;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.scene-controls__button {
+  width: 44px;
+  height: 44px;
+  border-right: 0;
+  border-radius: 22px 0 0 22px;
+}
+
+.scene-controls__button.is-ready {
+  color: var(--amber-bright);
+  border-color: rgba(232, 173, 120, 0.38);
+  background: rgba(24, 20, 24, 0.82);
+}
+
+.scene-controls__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.scene-controls__button:disabled:hover {
+  color: var(--ink);
+  border-color: rgba(238, 225, 207, 0.19);
+  background: rgba(10, 9, 13, 0.58);
+}
+
+.scene-controls__button .assist-spinner {
+  animation: spinSimple 1s linear infinite;
+}
+
+.scene-controls__retry {
+  border-right: 0;
+  border-radius: 999px 0 0 999px;
+}
+
+.assist-result {
+  top: 50%;
+  right: 58px;
+  bottom: auto;
+  width: min(350px, calc(100vw - 78px));
+  max-height: min(58vh, 440px);
+  transform: translateY(-50%);
+}
+
+@media (max-width: 760px) {
+  .scene-controls {
+    right: 0;
+  }
+
+  .scene-controls__button {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px 0 0 21px;
+  }
+
+  .chat-scroll {
+    padding-right: 72px;
+  }
+
+  .assist-result {
+    top: 50%;
+    right: 54px;
+    bottom: auto;
+    width: calc(100vw - 70px);
+    max-height: 44vh;
+    padding: 14px 15px 16px;
   }
 }
