@@ -3,7 +3,7 @@ import Landing from './components/Landing.jsx';
 import Generating from './components/Generating.jsx';
 import Chat from './components/Chat.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
-import { createScenePrompt, createStory, continueStory } from './lib/api.js';
+import { compactCastMemory, createScenePrompt, createStory, continueStory } from './lib/api.js';
 import { loadImageModel, saveImageModel } from './lib/imageModels.js';
 import { loadLanguageModel, saveLanguageModel } from './lib/languageModels.js';
 import {
@@ -27,6 +27,9 @@ function errorDetails(error) {
 function countUserTurns(messages) {
   return messages.filter((message) => message.type === 'user').length;
 }
+
+const MEMORY_MAX_MESSAGES = 30;
+const MEMORY_KEEP_MESSAGES = 24;
 
 export default function App() {
   const [session, setSession] = useState(() => loadSession());
@@ -363,6 +366,59 @@ export default function App() {
     setView('home');
   };
 
+  const compactSessionMemory = async (snapshot, signal) => {
+    if (snapshot.messages.length <= MEMORY_MAX_MESSAGES) return snapshot;
+
+    const archivedCount = snapshot.messages.length - MEMORY_KEEP_MESSAGES;
+    const archive = snapshot.messages
+      .slice(0, -MEMORY_KEEP_MESSAGES)
+      .slice(-32);
+    if (archive.length === 0) return snapshot;
+
+    const started = performance.now();
+    const result = await compactCastMemory(
+      {
+        story: snapshot.story,
+        characters: snapshot.characters,
+        messages: archive,
+        memory: snapshot.memory,
+        languageModel
+      },
+      { signal }
+    );
+    if (signal.aborted) return snapshot;
+
+    const memory = {
+      cast: result?.memories && typeof result.memories === 'object' ? result.memories : snapshot.memory?.cast || {},
+      archivedCount: (snapshot.memory?.archivedCount || 0) + archivedCount,
+      updatedAt: Date.now()
+    };
+    const next = {
+      ...snapshot,
+      messages: snapshot.messages.slice(-MEMORY_KEEP_MESSAGES),
+      memory,
+      updatedAt: Date.now()
+    };
+    setSession((current) =>
+      current?.id === snapshot.id
+        ? { ...current, messages: next.messages, memory, updatedAt: next.updatedAt }
+        : current
+    );
+    addLog({
+      scope: 'memory',
+      level: 'success',
+      turn: countUserTurns(snapshot.messages),
+      message: 'Cast memory compacted',
+      details: {
+        archivedCount,
+        keptMessages: next.messages.length,
+        durationMs: Math.round(performance.now() - started),
+        memories: result?.memories || {}
+      }
+    });
+    return next;
+  };
+
   const requestReply = async (snapshot) => {
     replyAbortRef.current?.abort();
     const controller = new AbortController();
@@ -388,11 +444,27 @@ export default function App() {
     });
 
     try {
+      let workingSnapshot = snapshot;
+      try {
+        workingSnapshot = await compactSessionMemory(snapshot, controller.signal);
+      } catch (memoryError) {
+        if (controller.signal.aborted) return;
+        addLog({
+          scope: 'memory',
+          level: 'warn',
+          turn,
+          message: 'Could not compact cast memory; continuing with recent messages',
+          details: { error: errorDetails(memoryError) }
+        });
+      }
+      if (controller.signal.aborted) return;
+
       const result = await continueStory(
         {
-          story: snapshot.story,
-          characters: snapshot.characters,
-          messages: snapshot.messages,
+          story: workingSnapshot.story,
+          characters: workingSnapshot.characters,
+          messages: workingSnapshot.messages,
+          memory: workingSnapshot.memory,
           languageModel
         },
         { signal: controller.signal }
@@ -411,7 +483,7 @@ export default function App() {
       const updatesByCharacter = new Map();
       for (const reply of result.messages || []) {
         if (!reply?.text?.trim()) continue;
-        const previousCharacter = snapshot.characters.find(
+        const previousCharacter = workingSnapshot.characters.find(
           (character) => character.id === reply.characterId
         );
         const emotion = reply.emotion?.trim() || previousCharacter?.emotion || 'guarded';
@@ -430,13 +502,13 @@ export default function App() {
         });
       }
 
-      const nextCharacters = snapshot.characters.map((character) => {
+      const nextCharacters = workingSnapshot.characters.map((character) => {
         const update = updatesByCharacter.get(character.id);
         return update
           ? { ...character, emotion: update.emotion, outfit: update.outfit }
           : character;
       });
-      const nextMessages = [...snapshot.messages, ...additions];
+      const nextMessages = [...workingSnapshot.messages, ...additions];
       setSession((current) => {
         if (!current || current.id !== snapshot.id) return current;
         return {
@@ -462,7 +534,7 @@ export default function App() {
       });
 
       requestScenePromptAfterTurn({
-        story: snapshot.story,
+        story: workingSnapshot.story,
         characters: nextCharacters,
         messages: nextMessages,
         fallbackPrompt: result.visualPrompt,

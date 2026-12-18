@@ -43,8 +43,12 @@ export function createStory(prompt, { signal, languageModel } = {}) {
   return request('/api/story', { prompt, languageModel }, { signal });
 }
 
-export function continueStory({ story, characters, messages, languageModel }, { signal } = {}) {
-  return request('/api/story/reply', { story, characters, messages, languageModel }, { signal });
+export function continueStory({ story, characters, messages, memory, languageModel }, { signal } = {}) {
+  return request('/api/story/reply', { story, characters, messages, memory, languageModel }, { signal });
+}
+
+export function compactCastMemory({ story, characters, messages, memory, languageModel }, { signal } = {}) {
+  return request('/api/cast-memory', { story, characters, messages, memory, languageModel }, { signal });
 }
 
 export function createScenePrompt({ story, characters, messages, languageModel }, { signal } = {}) {

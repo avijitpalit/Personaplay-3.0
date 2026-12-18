@@ -110,8 +110,25 @@ export function normalizeCharacter(character) {
       character.id || character.name
     ),
     emotion: character.emotion || 'guarded',
+    memoryStrength: Math.min(5, Math.max(1, Math.round(Number(character.memoryStrength) || 3))),
     nationality: character.nationality || '',
     ethnicity: character.ethnicity || ''
+  };
+}
+
+export function normalizeSessionMemory(memory) {
+  const cast = {};
+  if (memory?.cast && typeof memory.cast === 'object') {
+    for (const [id, value] of Object.entries(memory.cast)) {
+      if (typeof value === 'string' && value.trim()) cast[id] = value;
+    }
+  }
+  return {
+    cast,
+    archivedCount: Number.isFinite(Number(memory?.archivedCount))
+      ? Math.max(0, Math.round(Number(memory.archivedCount)))
+      : 0,
+    updatedAt: Number.isFinite(Number(memory?.updatedAt)) ? Number(memory.updatedAt) : 0
   };
 }
 
@@ -163,6 +180,7 @@ export function makeSession(story, characters, initialStory = '') {
     story: normalizedStory,
     characters: normalizedCharacters,
     messages: openingMessages,
+    memory: normalizeSessionMemory(),
     sceneImagePrompt: scenePromptForStory(normalizedStory),
     sceneIdentityLocks: identityLocksFor(normalizedCharacters),
     scenePresentCharacterIds: normalizedCharacters.map((character) => character.id),
@@ -207,6 +225,7 @@ export function loadSession() {
       story,
       characters,
       messages,
+      memory: normalizeSessionMemory(session.memory),
       sceneImagePrompt:
         typeof session.sceneImagePrompt === 'string' && session.sceneImagePrompt.trim()
           ? session.sceneImagePrompt

@@ -1587,6 +1587,18 @@ em {
   opacity: 0.7;
 }
 
+.cast-card__memory {
+  display: inline-block;
+  margin-top: 4px;
+  margin-left: 7px;
+  color: var(--faint);
+  font-size: 7.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
 .cast-card__accent {
   width: 2px;
   height: 17px;
@@ -2167,6 +2179,17 @@ em {
 
 .narration-message p .message-action {
   color: #b9a184;
+}
+
+.chat-memory-note {
+  margin: 0 auto 16px;
+  padding: 5px 10px;
+  color: var(--faint);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .user-message {

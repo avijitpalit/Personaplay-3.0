@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import {
+  createMemoryResponse,
   createLanguageAssistResponse,
   createReplyResponse,
   createSceneImageResponse,
@@ -52,6 +53,14 @@ app.post('/api/scene-prompt', async (req, res, next) => {
 app.post('/api/language-assist', async (req, res, next) => {
   try {
     res.json(await createLanguageAssistResponse(req.body));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post('/api/cast-memory', async (req, res, next) => {
+  try {
+    res.json(await createMemoryResponse(req.body));
   } catch (error) {
     next(error);
   }

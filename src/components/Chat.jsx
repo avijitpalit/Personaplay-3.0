@@ -27,6 +27,8 @@ import DebugLogs from './DebugLogs.jsx';
 import { settingContextFor, scenePromptForStory } from '../lib/session.js';
 import { languageAssist } from '../lib/api.js';
 
+const VISIBLE_MESSAGE_LIMIT = 30;
+
 function CastPanel({ session, onNewStory, onClose, isOpen }) {
   const { story, characters } = session;
   return (
@@ -85,6 +87,9 @@ function CastPanel({ session, onNewStory, onClose, isOpen }) {
                   {character.emotion}
                 </span>
               )}
+              <span className="cast-card__memory" title="How much this character remembers across the story">
+                Recall {character.memoryStrength || 3}/5
+              </span>
             </div>
             <span className={`cast-card__accent cast-card__accent--${character.accent}`} aria-hidden="true" />
           </article>
@@ -265,6 +270,9 @@ export default function Chat({
   const textareaRef = useRef(null);
   const assistAbortRef = useRef(null);
   const characterMap = new Map(characters.map((character) => [character.id, character]));
+  const visibleMessages =
+    messages.length > VISIBLE_MESSAGE_LIMIT ? messages.slice(-VISIBLE_MESSAGE_LIMIT) : messages;
+  const hiddenMessageCount = messages.length - visibleMessages.length;
   const sceneImagePrompt = session.sceneImagePrompt || scenePromptForStory(story);
   const sceneSettingContext = settingContextFor(story);
   const sceneTurn = messages.filter((message) => message.type === 'user').length;
@@ -308,8 +316,8 @@ export default function Chat({
   useEffect(() => () => assistAbortRef.current?.abort(), []);
 
   const submit = () => {
-    const body = draft.trim();
-    if (!body || isReplying) return;
+    const body = draft.trim() || '.';
+    if (isReplying) return;
     assistAbortRef.current?.abort();
     assistAbortRef.current = null;
     setAssistLoading('');
@@ -495,7 +503,13 @@ export default function Chat({
           <div className="message-column">
             <ChapterOpening story={story} />
 
-            {messages.map((message) => {
+            {hiddenMessageCount > 0 && (
+              <p className="chat-memory-note" role="note">
+                Earlier moments are hidden to keep the chat light.
+              </p>
+            )}
+
+            {visibleMessages.map((message) => {
               if (message.type === 'narration') {
                 return <NarrationMessage message={message} key={message.id} />;
               }
@@ -590,7 +604,7 @@ export default function Chat({
                   if (assistError) setAssistError('');
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder={isReplying ? 'Let the scene unfold…' : 'What do you do?'}
+                placeholder={isReplying ? 'Let the scene unfold…' : 'What do you do? Leave empty to continue.'}
                 rows={1}
                 maxLength={1200}
                 spellCheck="true"
@@ -600,8 +614,9 @@ export default function Chat({
                 <button
                   className="composer__send"
                   type="submit"
-                  disabled={!draft.trim() || isReplying}
-                  aria-label="Send your move"
+                  disabled={isReplying}
+                  aria-label={draft.trim() ? 'Send your move' : 'Continue the scene'}
+                  title={draft.trim() ? 'Send your move' : 'Send an empty message to continue the scene'}
                 >
                   <ArrowUp size={18} />
                 </button>
