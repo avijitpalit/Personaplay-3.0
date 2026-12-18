@@ -408,14 +408,18 @@ export default function App() {
           createdAt: Date.now()
         });
       }
-      const emotionByCharacter = new Map();
+      const updatesByCharacter = new Map();
       for (const reply of result.messages || []) {
         if (!reply?.text?.trim()) continue;
         const previousCharacter = snapshot.characters.find(
           (character) => character.id === reply.characterId
         );
         const emotion = reply.emotion?.trim() || previousCharacter?.emotion || 'guarded';
-        emotionByCharacter.set(reply.characterId, emotion);
+        const outfit =
+          typeof reply.outfit === 'string' && reply.outfit.trim()
+            ? reply.outfit.trim()
+            : previousCharacter?.outfit;
+        updatesByCharacter.set(reply.characterId, { emotion, outfit });
         additions.push({
           id: makeId(),
           type: 'character',
@@ -426,11 +430,12 @@ export default function App() {
         });
       }
 
-      const nextCharacters = snapshot.characters.map((character) =>
-        emotionByCharacter.has(character.id)
-          ? { ...character, emotion: emotionByCharacter.get(character.id) }
-          : character
-      );
+      const nextCharacters = snapshot.characters.map((character) => {
+        const update = updatesByCharacter.get(character.id);
+        return update
+          ? { ...character, emotion: update.emotion, outfit: update.outfit }
+          : character;
+      });
       const nextMessages = [...snapshot.messages, ...additions];
       setSession((current) => {
         if (!current || current.id !== snapshot.id) return current;
