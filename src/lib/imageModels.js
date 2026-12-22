@@ -18,6 +18,18 @@ export const IMAGE_MODELS = [
     description: 'Venice-hosted Z-Image-Turbo. Venice returns a portrait frame that is cropped to the app’s exact 9:16 720×1280 output.'
   },
   {
+    id: 'venice-krea-2-turbo',
+    label: 'Venice - Krea 2 Turbo',
+    provider: 'Venice',
+    description: 'Venice-hosted Krea 2 Turbo. Generates at 9:16 with 1K resolution; the frame is resized to the app’s 720×1280 output.'
+  },
+  {
+    id: 'venice-chroma',
+    label: 'Venice - Chroma',
+    provider: 'Venice',
+    description: 'Venice-hosted Chroma. Generates a 9:16 frame, then resized to the app’s 720×1280 output.'
+  },
+  {
     id: 'kie-z-image',
     label: 'Z-Image · Kie.ai',
     provider: 'Kie.ai',
