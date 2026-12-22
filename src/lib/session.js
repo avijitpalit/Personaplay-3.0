@@ -1,3 +1,6 @@
+import { addExposureDetails } from '../../lib/wardrobe.mjs';
+import { faceEmojiOnly } from '../../lib/emojis.mjs';
+
 const STORAGE_KEY = 'personaplay.session.v1';
 
 const WARDROBE_COLORS =
@@ -105,12 +108,17 @@ export function normalizeCharacter(character) {
     appearance:
       character.appearance ||
       'They have a distinct, consistent face and build that should not change between images.',
-    outfit: canonicalOutfit(
-      character.outfit || 'Practical clothing suited to the scene.',
-      character.id || character.name
+    outfit: addExposureDetails(
+      canonicalOutfit(
+        character.outfit || 'Practical clothing suited to the scene.',
+        character.id || character.name
+      )
     ),
     emotion: character.emotion || 'guarded',
     memoryStrength: Math.min(5, Math.max(1, Math.round(Number(character.memoryStrength) || 3))),
+    activeAtOpening: character.activeAtOpening !== false,
+    openingLine:
+      character.activeAtOpening === false ? '' : faceEmojiOnly(character.openingLine || ''),
     nationality: character.nationality || '',
     ethnicity: character.ethnicity || ''
   };
@@ -157,6 +165,10 @@ export function makeSession(story, characters, initialStory = '') {
   const now = Date.now();
   const normalizedStory = normalizeStory(story);
   const normalizedCharacters = characters.map(normalizeCharacter);
+  const activeCharacters = normalizedCharacters.filter((character) => character.activeAtOpening !== false);
+  const activeCharacterIds = (activeCharacters.length ? activeCharacters : normalizedCharacters).map(
+    (character) => character.id
+  );
   const openingMessages = [
     {
       id: makeId(),
@@ -164,14 +176,16 @@ export function makeSession(story, characters, initialStory = '') {
       text: normalizedStory.openingNarration,
       createdAt: now
     },
-    ...normalizedCharacters.map((character, index) => ({
+    ...normalizedCharacters
+      .filter((character) => activeCharacterIds.includes(character.id))
+      .map((character, index) => ({
       id: makeId(),
       type: 'character',
       characterId: character.id,
       emotion: character.emotion,
       text: character.openingLine,
       createdAt: now + index + 1
-    }))
+      }))
   ];
 
   return {
@@ -180,10 +194,11 @@ export function makeSession(story, characters, initialStory = '') {
     story: normalizedStory,
     characters: normalizedCharacters,
     messages: openingMessages,
+    activeCharacterIds,
     memory: normalizeSessionMemory(),
     sceneImagePrompt: scenePromptForStory(normalizedStory),
-    sceneIdentityLocks: identityLocksFor(normalizedCharacters),
-    scenePresentCharacterIds: normalizedCharacters.map((character) => character.id),
+    sceneIdentityLocks: identityLocksFor(normalizedCharacters, activeCharacterIds),
+    scenePresentCharacterIds: activeCharacterIds,
     sceneEnvironment: '',
     sceneShift: 'continue',
     scenePreviousImagePrompt: '',
@@ -211,11 +226,21 @@ export function loadSession() {
     const story = normalizeStory(session.story);
     const characters = session.characters.map(normalizeCharacter);
     const characterMap = new Map(characters.map((character) => [character.id, character]));
+    const activeCharacterIds = Array.isArray(session.activeCharacterIds)
+      ? [...new Set(session.activeCharacterIds.filter((id) => characterMap.has(id)))]
+      : characters
+          .filter((character) => character.activeAtOpening !== false)
+          .map((character) => character.id);
+    const activeIds =
+      activeCharacterIds.length > 0 || Array.isArray(session.activeCharacterIds)
+        ? activeCharacterIds
+        : characters.map((character) => character.id);
     const messages = session.messages.map((message) => {
       if (message.type !== 'character') return message;
       const character = characterMap.get(message.characterId);
       return {
         ...message,
+        text: faceEmojiOnly(message.text),
         emotion: message.emotion || character?.emotion || 'guarded'
       };
     });
@@ -225,6 +250,7 @@ export function loadSession() {
       story,
       characters,
       messages,
+      activeCharacterIds: activeIds,
       memory: normalizeSessionMemory(session.memory),
       sceneImagePrompt:
         typeof session.sceneImagePrompt === 'string' && session.sceneImagePrompt.trim()
@@ -233,10 +259,10 @@ export function loadSession() {
       sceneIdentityLocks:
         typeof session.sceneIdentityLocks === 'string'
           ? session.sceneIdentityLocks
-          : identityLocksFor(characters),
+          : identityLocksFor(characters, activeIds),
       scenePresentCharacterIds: Array.isArray(session.scenePresentCharacterIds)
         ? session.scenePresentCharacterIds
-        : characters.map((character) => character.id),
+        : activeIds,
       sceneEnvironment:
         typeof session.sceneEnvironment === 'string' ? session.sceneEnvironment : '',
       sceneShift: session.sceneShift === 'new-location' ? 'new-location' : 'continue',

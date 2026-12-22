@@ -31,6 +31,11 @@ const VISIBLE_MESSAGE_LIMIT = 30;
 
 function CastPanel({ session, onNewStory, onClose, isOpen }) {
   const { story, characters } = session;
+  const activeIds = new Set(
+    Array.isArray(session.activeCharacterIds)
+      ? session.activeCharacterIds
+      : characters.map((character) => character.id)
+  );
   return (
     <aside
       className={`cast-panel${isOpen ? ' is-open' : ''}`}
@@ -72,8 +77,10 @@ function CastPanel({ session, onNewStory, onClose, isOpen }) {
       </div>
 
       <div className="cast-list">
-        {characters.map((character) => (
-          <article className="cast-card" key={character.id}>
+        {characters.map((character) => {
+          const active = activeIds.has(character.id);
+          return (
+          <article className={`cast-card${active ? '' : ' cast-card--offscreen'}`} key={character.id}>
             <CharacterAvatar character={character} size="md" />
             <div className="cast-card__copy">
               <div className="cast-card__name">
@@ -90,10 +97,14 @@ function CastPanel({ session, onNewStory, onClose, isOpen }) {
               <span className="cast-card__memory" title="How much this character remembers across the story">
                 Recall {character.memoryStrength || 3}/5
               </span>
+              <span className={`cast-card__presence${active ? ' is-active' : ''}`}>
+                {active ? 'On stage' : 'Off-screen'}
+              </span>
             </div>
             <span className={`cast-card__accent cast-card__accent--${character.accent}`} aria-hidden="true" />
           </article>
-        ))}
+          );
+        })}
       </div>
 
       <div className="your-role">
@@ -270,6 +281,12 @@ export default function Chat({
   const textareaRef = useRef(null);
   const assistAbortRef = useRef(null);
   const characterMap = new Map(characters.map((character) => [character.id, character]));
+  const activeIds = new Set(
+    Array.isArray(session.activeCharacterIds)
+      ? session.activeCharacterIds
+      : characters.map((character) => character.id)
+  );
+  const activeCharacters = characters.filter((character) => activeIds.has(character.id));
   const visibleMessages =
     messages.length > VISIBLE_MESSAGE_LIMIT ? messages.slice(-VISIBLE_MESSAGE_LIMIT) : messages;
   const hiddenMessageCount = messages.length - visibleMessages.length;
@@ -387,7 +404,7 @@ export default function Chat({
   };
 
   const handleKeyDown = (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       submit();
     }
@@ -459,13 +476,13 @@ export default function Chat({
           </div>
 
           <div className="chat-header__actions">
-            <div className="header-cast" aria-label={`${characters.length} characters in this scene`}>
+            <div className="header-cast" aria-label={`${activeCharacters.length} characters in this scene`}>
               <div className="avatar-stack" aria-hidden="true">
-                {characters.slice(0, 4).map((character) => (
+                {activeCharacters.slice(0, 4).map((character) => (
                   <CharacterAvatar key={character.id} character={character} size="sm" />
                 ))}
               </div>
-              <span>{characters.length} in the scene</span>
+              <span>{activeCharacters.length} in the scene</span>
             </div>
             <button
               className={`button button--quiet chat-header__logs${logsOpen ? ' is-active' : ''}`}
@@ -584,7 +601,7 @@ export default function Chat({
               <div className="composer-meta__right">
                 <span className="composer-meta__cast">
                   <Users size={12} aria-hidden="true" />
-                  {characters.length} {characters.length === 1 ? 'character' : 'characters'} listening
+                  {activeCharacters.length} {activeCharacters.length === 1 ? 'character' : 'characters'} listening
                 </span>
               </div>
             </div>
@@ -610,7 +627,7 @@ export default function Chat({
                 spellCheck="true"
               />
               <div className="composer__footer">
-                <span className="composer__hint">Enter to send · Shift + Enter for a new line</span>
+                <span className="composer__hint">Enter for a new line · Ctrl + Enter to send</span>
                 <button
                   className="composer__send"
                   type="submit"
@@ -628,18 +645,6 @@ export default function Chat({
       </main>
 
       <div className="scene-controls" aria-label="Scene and language tools">
-        {sceneImageUrl && (
-          <button
-            className={`scene-controls__button${sceneViewerOpen ? ' is-active' : ''}`}
-            type="button"
-            onClick={() => setSceneViewerOpen((current) => !current)}
-            aria-label={sceneViewerOpen ? 'Hide the full scene image' : 'Show the full scene image'}
-            aria-pressed={sceneViewerOpen}
-            title={sceneViewerOpen ? 'Hide full image' : 'Show full image'}
-          >
-            {sceneViewerOpen ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-          </button>
-        )}
         <div
           className={`scene-controls__language${sceneViewerOpen ? ' is-hidden' : ''}`}
           aria-hidden={sceneViewerOpen}
@@ -693,6 +698,18 @@ export default function Chat({
               <span>Retry</span>
             </button>
           </div>
+        )}
+        {sceneImageUrl && (
+          <button
+            className={`scene-controls__button${sceneViewerOpen ? ' is-active' : ''}`}
+            type="button"
+            onClick={() => setSceneViewerOpen((current) => !current)}
+            aria-label={sceneViewerOpen ? 'Hide the full scene image' : 'Show the full scene image'}
+            aria-pressed={sceneViewerOpen}
+            title={sceneViewerOpen ? 'Hide full image' : 'Show full image'}
+          >
+            {sceneViewerOpen ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+          </button>
         )}
       </div>
 

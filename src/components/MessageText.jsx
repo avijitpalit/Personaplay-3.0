@@ -1,5 +1,6 @@
 function stripJsonBleed(value) {
   return String(value || '')
+    .replace(/\s+[}\]]\s*(?:["'`]\s*)?$/g, '')
     .replace(/\s*(?:[}\]]\s*){2,}(?:["'`]\s*)?$/g, '')
     .trimEnd();
 }

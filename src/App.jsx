@@ -106,6 +106,7 @@ export default function App() {
     story,
     characters,
     messages,
+    activeCharacterIds,
     fallbackPrompt,
     previousPrompt = '',
     turn,
@@ -119,7 +120,7 @@ export default function App() {
       message: 'Planning scene image prompt',
       details: {
         endpoint: '/api/scene-prompt',
-        request: { story, characters, messages },
+        request: { story, characters, messages, activeCharacterIds },
         fallbackPrompt: fallbackPrompt || '',
         previousPrompt: previousPrompt || ''
       }
@@ -127,13 +128,14 @@ export default function App() {
 
     try {
       const result = await createScenePrompt(
-        { story, characters, messages, languageModel },
+        { story, characters, messages, activeCharacterIds, languageModel },
         { signal }
       );
       const visualPrompt = result.visualPrompt?.trim() || fallbackPrompt || '';
+      const activeSet = Array.isArray(activeCharacterIds) ? new Set(activeCharacterIds) : null;
       const presentCharacterIds = Array.isArray(result.presentCharacterIds)
-        ? result.presentCharacterIds
-        : characters.map((character) => character.id);
+        ? result.presentCharacterIds.filter((id) => !activeSet || activeSet.has(id))
+        : activeCharacterIds || characters.map((character) => character.id);
       const identityLocks =
         typeof result.identityLocks === 'string' && result.identityLocks.trim()
           ? result.identityLocks
@@ -170,7 +172,7 @@ export default function App() {
         throw error;
       }
 
-      const fallbackLocks = identityLocksFor(characters);
+      const fallbackLocks = identityLocksFor(characters, activeCharacterIds);
       addLog({
         scope: 'scene-prompt',
         level: fallbackPrompt ? 'warn' : 'error',
@@ -187,7 +189,7 @@ export default function App() {
         return {
           visualPrompt: fallbackPrompt,
           identityLocks: fallbackLocks,
-          presentCharacterIds: characters.map((character) => character.id),
+          presentCharacterIds: activeCharacterIds || characters.map((character) => character.id),
           sceneShift: 'continue',
           environment: ''
         };
@@ -200,6 +202,7 @@ export default function App() {
     story,
     characters,
     messages,
+    activeCharacterIds,
     fallbackPrompt,
     turn,
     sessionId
@@ -216,6 +219,7 @@ export default function App() {
         story,
         characters,
         messages,
+        activeCharacterIds,
         fallbackPrompt,
         previousPrompt,
         turn,
@@ -305,8 +309,8 @@ export default function App() {
       const nextSession = makeSession(result.story, result.characters, prompt);
       let plan = {
         visualPrompt: result.story.visualPrompt || '',
-        identityLocks: identityLocksFor(nextSession.characters),
-        presentCharacterIds: nextSession.characters.map((character) => character.id),
+        identityLocks: identityLocksFor(nextSession.characters, nextSession.activeCharacterIds),
+        presentCharacterIds: nextSession.activeCharacterIds,
         sceneShift: 'continue',
         environment: ''
       };
@@ -316,6 +320,7 @@ export default function App() {
           story: nextSession.story,
           characters: nextSession.characters,
           messages: nextSession.messages,
+          activeCharacterIds: nextSession.activeCharacterIds,
           fallbackPrompt: result.story.visualPrompt,
           previousPrompt: '',
           turn: 0,
@@ -325,8 +330,8 @@ export default function App() {
         if (controller.signal.aborted) return;
         plan = {
           visualPrompt: result.story.visualPrompt || '',
-          identityLocks: identityLocksFor(nextSession.characters),
-          presentCharacterIds: nextSession.characters.map((character) => character.id),
+          identityLocks: identityLocksFor(nextSession.characters, nextSession.activeCharacterIds),
+          presentCharacterIds: nextSession.activeCharacterIds,
           sceneShift: 'continue',
           environment: ''
         };
@@ -464,6 +469,7 @@ export default function App() {
           story: workingSnapshot.story,
           characters: workingSnapshot.characters,
           messages: workingSnapshot.messages,
+          activeCharacterIds: workingSnapshot.activeCharacterIds,
           memory: workingSnapshot.memory,
           languageModel
         },
@@ -509,12 +515,16 @@ export default function App() {
           : character;
       });
       const nextMessages = [...workingSnapshot.messages, ...additions];
+      const nextActiveCharacterIds = Array.isArray(result.activeCharacterIds)
+        ? result.activeCharacterIds
+        : workingSnapshot.activeCharacterIds || workingSnapshot.characters.map((character) => character.id);
       setSession((current) => {
         if (!current || current.id !== snapshot.id) return current;
         return {
           ...current,
           characters: nextCharacters,
           messages: nextMessages,
+          activeCharacterIds: nextActiveCharacterIds,
           updatedAt: Date.now()
         };
       });
@@ -529,6 +539,7 @@ export default function App() {
           response: result,
           visualHint: result.visualPrompt || '',
           nextCharacters,
+          activeCharacterIds: nextActiveCharacterIds,
           nextMessages
         }
       });
@@ -537,6 +548,7 @@ export default function App() {
         story: workingSnapshot.story,
         characters: nextCharacters,
         messages: nextMessages,
+        activeCharacterIds: nextActiveCharacterIds,
         fallbackPrompt: result.visualPrompt,
         turn,
         sessionId: snapshot.id
