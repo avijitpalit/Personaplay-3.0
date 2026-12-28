@@ -3,15 +3,18 @@ import Landing from './components/Landing.jsx';
 import Generating from './components/Generating.jsx';
 import Chat from './components/Chat.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
-import { compactCastMemory, createScenePrompt, createStory, continueStory } from './lib/api.js';
+import { compactCastMemory, createStory, continueStory } from './lib/api.js';
 import { loadImageModel, saveImageModel } from './lib/imageModels.js';
 import { loadLanguageModel, saveLanguageModel } from './lib/languageModels.js';
 import {
+  appendMemoryBank,
+  applyCastUpdates,
   clearSession,
   identityLocksFor,
   loadSession,
   makeId,
   makeSession,
+  normalizeSessionMemory,
   saveSession
 } from './lib/session.js';
 
@@ -38,7 +41,6 @@ export default function App() {
   const [createError, setCreateError] = useState('');
   const [chatError, setChatError] = useState('');
   const [isReplying, setIsReplying] = useState(false);
-  const [scenePromptBusy, setScenePromptBusy] = useState(false);
   const [imageModel, setImageModel] = useState(loadImageModel);
   const [languageModel, setLanguageModel] = useState(loadLanguageModel);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -56,7 +58,6 @@ export default function App() {
   ]);
   const createAbortRef = useRef(null);
   const replyAbortRef = useRef(null);
-  const scenePromptAbortRef = useRef(null);
 
   const addLog = useCallback((entry) => {
     setLogs((current) => {
@@ -99,171 +100,7 @@ export default function App() {
   useEffect(() => () => {
     createAbortRef.current?.abort();
     replyAbortRef.current?.abort();
-    scenePromptAbortRef.current?.abort();
   }, []);
-
-  const planScenePrompt = async ({
-    story,
-    characters,
-    messages,
-    activeCharacterIds,
-    fallbackPrompt,
-    previousPrompt = '',
-    turn,
-    signal
-  }) => {
-    const started = performance.now();
-    addLog({
-      scope: 'scene-prompt',
-      level: 'info',
-      turn,
-      message: 'Planning scene image prompt',
-      details: {
-        endpoint: '/api/scene-prompt',
-        request: { story, characters, messages, activeCharacterIds },
-        fallbackPrompt: fallbackPrompt || '',
-        previousPrompt: previousPrompt || ''
-      }
-    });
-
-    try {
-      const result = await createScenePrompt(
-        { story, characters, messages, activeCharacterIds, languageModel },
-        { signal }
-      );
-      const visualPrompt = result.visualPrompt?.trim() || fallbackPrompt || '';
-      const activeSet = Array.isArray(activeCharacterIds) ? new Set(activeCharacterIds) : null;
-      const presentCharacterIds = Array.isArray(result.presentCharacterIds)
-        ? result.presentCharacterIds.filter((id) => !activeSet || activeSet.has(id))
-        : activeCharacterIds || characters.map((character) => character.id);
-      const identityLocks =
-        typeof result.identityLocks === 'string' && result.identityLocks.trim()
-          ? result.identityLocks
-          : identityLocksFor(characters, presentCharacterIds);
-      const sceneShift = result.sceneShift === 'new-location' ? 'new-location' : 'continue';
-      const environment =
-        sceneShift === 'new-location' ? '' : result.environment?.trim() || '';
-      addLog({
-        scope: 'scene-prompt',
-        level: result.visualPrompt?.trim() ? 'success' : 'warn',
-        turn,
-        message: result.visualPrompt?.trim() ? 'Scene image prompt ready' : 'Scene planner returned no prompt; fallback used',
-        details: {
-          durationMs: Math.round(performance.now() - started),
-          response: result,
-          selectedPrompt: visualPrompt,
-          presentCharacterIds,
-          identityLocks,
-          sceneShift,
-          environment,
-          previousPrompt: previousPrompt || ''
-        }
-      });
-      return { visualPrompt, identityLocks, presentCharacterIds, sceneShift, environment };
-    } catch (error) {
-      if (error?.name === 'AbortError') {
-        addLog({
-          scope: 'scene-prompt',
-          level: 'info',
-          turn,
-          message: 'Scene prompt planning cancelled',
-          details: { durationMs: Math.round(performance.now() - started) }
-        });
-        throw error;
-      }
-
-      const fallbackLocks = identityLocksFor(characters, activeCharacterIds);
-      addLog({
-        scope: 'scene-prompt',
-        level: fallbackPrompt ? 'warn' : 'error',
-        turn,
-        message: fallbackPrompt ? 'Scene planner failed; using model visual hint' : 'Scene prompt planning failed',
-        details: {
-          durationMs: Math.round(performance.now() - started),
-          error: errorDetails(error),
-          fallbackPrompt: fallbackPrompt || '',
-          identityLocks: fallbackLocks
-        }
-      });
-      if (fallbackPrompt) {
-        return {
-          visualPrompt: fallbackPrompt,
-          identityLocks: fallbackLocks,
-          presentCharacterIds: activeCharacterIds || characters.map((character) => character.id),
-          sceneShift: 'continue',
-          environment: ''
-        };
-      }
-      throw error;
-    }
-  };
-
-  const requestScenePromptAfterTurn = async ({
-    story,
-    characters,
-    messages,
-    activeCharacterIds,
-    fallbackPrompt,
-    turn,
-    sessionId
-  }) => {
-    scenePromptAbortRef.current?.abort();
-    const controller = new AbortController();
-    scenePromptAbortRef.current = controller;
-    setScenePromptBusy(true);
-    // The frame currently on screen is the continuity reference for this turn.
-    const previousPrompt = story.visualPrompt?.trim() || '';
-
-    try {
-      const plan = await planScenePrompt({
-        story,
-        characters,
-        messages,
-        activeCharacterIds,
-        fallbackPrompt,
-        previousPrompt,
-        turn,
-        signal: controller.signal
-      });
-      if (controller.signal.aborted || !plan.visualPrompt) return;
-
-      setSession((current) => {
-        if (!current || current.id !== sessionId) return current;
-        return {
-          ...current,
-          story: { ...current.story, visualPrompt: plan.visualPrompt },
-          sceneImagePrompt: plan.visualPrompt,
-          sceneIdentityLocks: plan.identityLocks,
-          scenePresentCharacterIds: plan.presentCharacterIds,
-          sceneEnvironment: plan.environment || '',
-          sceneShift: plan.sceneShift,
-          scenePreviousImagePrompt: previousPrompt,
-          updatedAt: Date.now()
-        };
-      });
-      addLog({
-        scope: 'scene-prompt',
-        level: 'info',
-        turn,
-        message: 'Prompt applied to the scene backdrop',
-        details: {
-          visualPrompt: plan.visualPrompt,
-          identityLocks: plan.identityLocks,
-          presentCharacterIds: plan.presentCharacterIds,
-          sceneShift: plan.sceneShift,
-          environment: plan.environment || '',
-          previousPrompt
-        }
-      });
-    } catch {
-      // The failed request is already represented in the log.
-    } finally {
-      if (scenePromptAbortRef.current === controller) {
-        scenePromptAbortRef.current = null;
-        setScenePromptBusy(false);
-      }
-    }
-  };
 
   const handleCreate = async () => {
     const prompt = draft.trim();
@@ -307,44 +144,14 @@ export default function App() {
       });
 
       const nextSession = makeSession(result.story, result.characters, prompt);
-      let plan = {
-        visualPrompt: result.story.visualPrompt || '',
-        identityLocks: identityLocksFor(nextSession.characters, nextSession.activeCharacterIds),
-        presentCharacterIds: nextSession.activeCharacterIds,
-        sceneShift: 'continue',
-        environment: ''
-      };
-
-      try {
-        plan = await planScenePrompt({
-          story: nextSession.story,
-          characters: nextSession.characters,
-          messages: nextSession.messages,
-          activeCharacterIds: nextSession.activeCharacterIds,
-          fallbackPrompt: result.story.visualPrompt,
-          previousPrompt: '',
-          turn: 0,
-          signal: controller.signal
-        });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        plan = {
-          visualPrompt: result.story.visualPrompt || '',
-          identityLocks: identityLocksFor(nextSession.characters, nextSession.activeCharacterIds),
-          presentCharacterIds: nextSession.activeCharacterIds,
-          sceneShift: 'continue',
-          environment: ''
-        };
-      }
-
-      if (controller.signal.aborted) return;
-      nextSession.sceneImagePrompt = plan.visualPrompt;
-      nextSession.sceneIdentityLocks = plan.identityLocks;
-      nextSession.scenePresentCharacterIds = plan.presentCharacterIds;
-      nextSession.sceneEnvironment = plan.environment || '';
-      nextSession.sceneShift = plan.sceneShift || 'continue';
+      const visualPrompt = result.story.visualPrompt || nextSession.sceneImagePrompt;
+      nextSession.sceneImagePrompt = visualPrompt;
+      nextSession.sceneIdentityLocks = identityLocksFor(nextSession.characters, nextSession.activeCharacterIds);
+      nextSession.scenePresentCharacterIds = nextSession.activeCharacterIds;
+      nextSession.sceneEnvironment = '';
+      nextSession.sceneShift = 'continue';
       nextSession.scenePreviousImagePrompt = '';
-      nextSession.story = { ...nextSession.story, visualPrompt: plan.visualPrompt };
+      nextSession.story = { ...nextSession.story, visualPrompt };
       setSession(nextSession);
       setDraft('');
       setView('chat');
@@ -393,11 +200,11 @@ export default function App() {
     );
     if (signal.aborted) return snapshot;
 
-    const memory = {
-      cast: result?.memories && typeof result.memories === 'object' ? result.memories : snapshot.memory?.cast || {},
-      archivedCount: (snapshot.memory?.archivedCount || 0) + archivedCount,
-      updatedAt: Date.now()
-    };
+    const bank =
+      typeof result?.bank === 'string' && result.bank.trim()
+        ? result.bank.trim()
+        : normalizeSessionMemory(snapshot.memory).bank;
+    const memory = normalizeSessionMemory({ bank, updatedAt: Date.now() });
     const next = {
       ...snapshot,
       messages: snapshot.messages.slice(-MEMORY_KEEP_MESSAGES),
@@ -413,12 +220,12 @@ export default function App() {
       scope: 'memory',
       level: 'success',
       turn: countUserTurns(snapshot.messages),
-      message: 'Cast memory compacted',
+      message: 'Memory bank compacted',
       details: {
         archivedCount,
         keptMessages: next.messages.length,
         durationMs: Math.round(performance.now() - started),
-        memories: result?.memories || {}
+        bank: memory.bank
       }
     });
     return next;
@@ -458,7 +265,7 @@ export default function App() {
           scope: 'memory',
           level: 'warn',
           turn,
-          message: 'Could not compact cast memory; continuing with recent messages',
+          message: 'Could not compact memory bank; continuing with recent messages',
           details: { error: errorDetails(memoryError) }
         });
       }
@@ -486,10 +293,14 @@ export default function App() {
           createdAt: Date.now()
         });
       }
+      const castUpdatedCharacters = applyCastUpdates(
+        workingSnapshot.characters,
+        result.castUpdates
+      );
       const updatesByCharacter = new Map();
       for (const reply of result.messages || []) {
         if (!reply?.text?.trim()) continue;
-        const previousCharacter = workingSnapshot.characters.find(
+        const previousCharacter = castUpdatedCharacters.find(
           (character) => character.id === reply.characterId
         );
         const emotion = reply.emotion?.trim() || previousCharacter?.emotion || 'guarded';
@@ -508,23 +319,73 @@ export default function App() {
         });
       }
 
-      const nextCharacters = workingSnapshot.characters.map((character) => {
+      const nextCharacters = castUpdatedCharacters.map((character) => {
         const update = updatesByCharacter.get(character.id);
         return update
           ? { ...character, emotion: update.emotion, outfit: update.outfit }
           : character;
       });
       const nextMessages = [...workingSnapshot.messages, ...additions];
-      const nextActiveCharacterIds = Array.isArray(result.activeCharacterIds)
+      const rawActiveCharacterIds = Array.isArray(result.activeCharacterIds)
         ? result.activeCharacterIds
         : workingSnapshot.activeCharacterIds || workingSnapshot.characters.map((character) => character.id);
+      const nextActiveCharacterIds = [
+        ...new Set(
+          rawActiveCharacterIds.filter((id) =>
+            nextCharacters.some((character) => character.id === id)
+          )
+        )
+      ];
+      const nextMemory = result.memoryUpdate?.trim()
+        ? appendMemoryBank(workingSnapshot.memory, result.memoryUpdate)
+        : normalizeSessionMemory(workingSnapshot.memory);
+
+      const previousPrompt =
+        workingSnapshot.story?.visualPrompt?.trim() ||
+        workingSnapshot.sceneImagePrompt?.trim() ||
+        '';
+      const visualPrompt =
+        result.visualPrompt?.trim() ||
+        workingSnapshot.sceneImagePrompt?.trim() ||
+        previousPrompt ||
+        workingSnapshot.story?.setting ||
+        '';
+      const activeSet = new Set(nextActiveCharacterIds);
+      const presentCharacterIds = Array.isArray(result.presentCharacterIds)
+        ? [
+            ...new Set(
+              result.presentCharacterIds.filter(
+                (id) =>
+                  activeSet.has(id) &&
+                  nextCharacters.some((character) => character.id === id)
+              )
+            )
+          ]
+        : nextActiveCharacterIds;
+      const sceneShift = result.sceneShift === 'new-location' ? 'new-location' : 'continue';
+      const environment =
+        sceneShift === 'new-location' ? '' : result.environment?.trim() || '';
+      const identityLocks =
+        typeof result.identityLocks === 'string' && result.identityLocks.trim()
+          ? result.identityLocks
+          : identityLocksFor(nextCharacters, presentCharacterIds);
+      const nextStory = { ...workingSnapshot.story, visualPrompt };
+
       setSession((current) => {
         if (!current || current.id !== snapshot.id) return current;
         return {
           ...current,
+          story: nextStory,
           characters: nextCharacters,
           messages: nextMessages,
           activeCharacterIds: nextActiveCharacterIds,
+          memory: nextMemory,
+          sceneImagePrompt: visualPrompt,
+          sceneIdentityLocks: identityLocks,
+          scenePresentCharacterIds: presentCharacterIds,
+          sceneEnvironment: environment,
+          sceneShift,
+          scenePreviousImagePrompt: previousPrompt,
           updatedAt: Date.now()
         };
       });
@@ -538,20 +399,18 @@ export default function App() {
           durationMs: Math.round(performance.now() - started),
           response: result,
           visualHint: result.visualPrompt || '',
+          castUpdates: result.castUpdates || [],
+          memoryUpdate: result.memoryUpdate || '',
+          memoryBank: nextMemory.bank,
+          presentCharacterIds,
+          identityLocks,
+          sceneShift,
+          environment,
+          previousPrompt,
           nextCharacters,
           activeCharacterIds: nextActiveCharacterIds,
           nextMessages
         }
-      });
-
-      requestScenePromptAfterTurn({
-        story: workingSnapshot.story,
-        characters: nextCharacters,
-        messages: nextMessages,
-        activeCharacterIds: nextActiveCharacterIds,
-        fallbackPrompt: result.visualPrompt,
-        turn,
-        sessionId: snapshot.id
       });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -573,9 +432,6 @@ export default function App() {
 
   const handleSend = (body) => {
     if (!session || isReplying) return;
-    scenePromptAbortRef.current?.abort();
-    scenePromptAbortRef.current = null;
-    setScenePromptBusy(false);
     const userMessage = {
       id: makeId(),
       type: 'user',
@@ -604,10 +460,7 @@ export default function App() {
     createAbortRef.current = null;
     replyAbortRef.current?.abort();
     replyAbortRef.current = null;
-    scenePromptAbortRef.current?.abort();
-    scenePromptAbortRef.current = null;
     setIsReplying(false);
-    setScenePromptBusy(false);
     setChatError('');
     setCreateError('');
     setLogs([]);
@@ -664,7 +517,6 @@ export default function App() {
           onSend={handleSend}
           onNewStory={handleNewStory}
           isReplying={isReplying}
-          scenePromptBusy={scenePromptBusy}
           error={chatError}
           onRetry={handleRetry}
           onDismissError={() => setChatError('')}

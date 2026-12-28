@@ -51,6 +51,7 @@ export function compactCastMemory({ story, characters, messages, memory, languag
   return request('/api/cast-memory', { story, characters, messages, memory, languageModel }, { signal });
 }
 
+// Kept for API compatibility; the normal chat flow now receives its visual prompt with the reply.
 export function createScenePrompt({ story, characters, messages, activeCharacterIds, languageModel }, { signal } = {}) {
   return request('/api/scene-prompt', { story, characters, messages, activeCharacterIds, languageModel }, { signal });
 }

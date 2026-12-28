@@ -87,7 +87,11 @@ function CastPanel({ session, onNewStory, onClose, isOpen }) {
                 {character.name}
                 {character.age && !/^unknown$/i.test(character.age) ? <span>{character.age}</span> : null}
               </div>
-              <p>{[character.nationality, character.role].filter(Boolean).join(' · ')}</p>
+              <p>
+                {[character.gender, character.pronouns, character.nationality, character.ethnicity, character.role]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
               {character.emotion && (
                 <span className="cast-card__emotion">
                   <span aria-hidden="true" />
@@ -251,7 +255,6 @@ export default function Chat({
   onSend,
   onNewStory,
   isReplying,
-  scenePromptBusy,
   error,
   onRetry,
   onDismissError,
@@ -444,15 +447,11 @@ export default function Chat({
           onLog={onLog}
         />
 
-        {(scenePromptBusy || sceneImageStatus === 'loading' || sceneImageStatus === 'refreshing') && (
+        {(sceneImageStatus === 'loading' || sceneImageStatus === 'refreshing') && (
           <div className="scene-status" role="status" aria-live="polite">
             <LoaderCircle className="scene-status__spinner" size={13} aria-hidden="true" />
             <span>
-              {scenePromptBusy
-                ? 'Writing the image prompt'
-                : sceneImageStatus === 'refreshing'
-                  ? 'Repainting the scene'
-                  : 'Painting the scene'}
+              {sceneImageStatus === 'refreshing' ? 'Repainting the scene' : 'Painting the scene'}
             </span>
           </div>
         )}
@@ -746,7 +745,7 @@ export default function Chat({
         open={logsOpen}
         logs={logs}
         session={session}
-        scenePromptBusy={scenePromptBusy}
+        isReplying={isReplying}
         sceneImageStatus={sceneImageStatus}
         onClose={() => setLogsOpen(false)}
         onClear={onClearLogs}

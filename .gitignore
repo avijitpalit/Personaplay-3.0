@@ -8,3 +8,5 @@ dist
 .DS_Store
 .screenshots
 .samples
+.vercel
+.env*

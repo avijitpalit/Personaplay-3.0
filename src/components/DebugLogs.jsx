@@ -45,7 +45,7 @@ export default function DebugLogs({
   open,
   logs,
   session,
-  scenePromptBusy,
+  isReplying,
   sceneImageStatus,
   onClose,
   onClear
@@ -86,6 +86,7 @@ export default function DebugLogs({
 
     const storyLog = latestLog(logs, 'story', 'Story and cast generated');
     const replyLog = latestLog(logs, 'reply', 'Character reply received');
+    const replyResponse = replyLog?.details?.response || null;
     const promptLog = latestLog(logs, 'scene-prompt', 'Scene image prompt ready');
     const appliedLog = latestLog(logs, 'scene-prompt', 'Prompt applied to the scene backdrop');
     const imageLog = latestLog(logs, 'image', 'Scene image received');
@@ -104,22 +105,25 @@ export default function DebugLogs({
       .filter((message) => message.type === 'character')
       .slice(-3);
     const scenePrompt =
+      session.sceneImagePrompt ||
+      replyResponse?.visualPrompt ||
       appliedLog?.details?.visualPrompt ||
       promptLog?.details?.selectedPrompt ||
-      session.sceneImagePrompt ||
       '';
     const identityLocks =
+      session.sceneIdentityLocks ||
+      replyResponse?.identityLocks ||
       appliedLog?.details?.identityLocks ||
       promptLog?.details?.identityLocks ||
-      session.sceneIdentityLocks ||
       '';
-    const presentCharacterIds =
-      appliedLog?.details?.presentCharacterIds ||
-      promptLog?.details?.presentCharacterIds ||
-      session.scenePresentCharacterIds ||
-      [];
-    const imagePhase = scenePromptBusy
-      ? 'writing prompt'
+    const presentCharacterIds = Array.isArray(session.scenePresentCharacterIds)
+      ? session.scenePresentCharacterIds
+      : replyResponse?.presentCharacterIds ||
+        appliedLog?.details?.presentCharacterIds ||
+        promptLog?.details?.presentCharacterIds ||
+        [];
+    const imagePhase = isReplying
+      ? 'writing scene'
       : sceneImageStatus === 'refreshing'
         ? 'repainting'
         : sceneImageStatus === 'loading'
@@ -136,6 +140,8 @@ export default function DebugLogs({
       story: session.story,
       protagonist: session.story?.protagonist,
       characters: session.characters,
+      memoryBank: session.memory?.bank || '',
+      latestMemoryUpdate: replyLog?.details?.memoryUpdate || '',
       initialStory:
         session.initialStory || storyLog?.details?.request?.prompt || '',
       latestUserMessage: latestUserMessage?.text || '',
@@ -148,14 +154,28 @@ export default function DebugLogs({
         visualPrompt: scenePrompt,
         identityLocks,
         presentCharacterIds,
-        planningTimeMs: promptLog?.details?.durationMs || null,
-        plannerResponse: promptLog?.details?.response || null,
+        plannerResponse: replyResponse
+          ? {
+              visualPrompt: replyResponse.visualPrompt,
+              presentCharacterIds: replyResponse.presentCharacterIds,
+              environment: replyResponse.environment,
+              sceneShift: replyResponse.sceneShift
+            }
+          : promptLog?.details?.response || null,
         sceneShift:
-          appliedLog?.details?.sceneShift || promptLog?.details?.sceneShift || session.sceneShift || 'continue',
+          session.sceneShift ||
+          appliedLog?.details?.sceneShift ||
+          promptLog?.details?.sceneShift ||
+          'continue',
         environment:
-          appliedLog?.details?.environment || promptLog?.details?.environment || session.sceneEnvironment || '',
+          session.sceneEnvironment ||
+          appliedLog?.details?.environment ||
+          promptLog?.details?.environment ||
+          '',
         previousPrompt:
-          appliedLog?.details?.previousPrompt || session.scenePreviousImagePrompt || ''
+          session.scenePreviousImagePrompt ||
+          appliedLog?.details?.previousPrompt ||
+          ''
       },
       image: {
         status: sceneImageStatus,
@@ -179,7 +199,7 @@ export default function DebugLogs({
         error: imageError?.details?.error || null
       }
     };
-  }, [logs, session, sceneImageStatus, scenePromptBusy]);
+  }, [logs, session, sceneImageStatus, isReplying]);
 
   const copySnapshot = async () => {
     if (!snapshot) return;
@@ -347,7 +367,10 @@ export default function DebugLogs({
                   <span>{character.role}</span>
                   <em>{character.emotion || 'guarded'}</em>
                 </div>
-                <Field label="Age / pronouns" value={`${character.age} · ${character.pronouns}`} />
+                <Field
+                  label="Age / gender / pronouns"
+                  value={`${character.age} · ${character.gender || '—'} · ${character.pronouns}`}
+                />
                 <Field
                   label="Nationality / ethnicity"
                   value={[...new Set([character.nationality, character.ethnicity].filter(Boolean))].join(' · ')}
@@ -360,6 +383,17 @@ export default function DebugLogs({
         </section>
 
         <section className="debug-section">
+          <h3>Memory bank</h3>
+          <div className="debug-grid">
+            <Field label="Latest update" value={snapshot.latestMemoryUpdate} wide />
+          </div>
+          <div className="debug-prompt">
+            <span>Important memories (plain text)</span>
+            <p>{snapshot.memoryBank || '—'}</p>
+          </div>
+        </section>
+
+        <section className="debug-section">
           <h3>Image pipeline</h3>
           <div className="debug-grid">
             <Field label="Status" value={image.phase} />
@@ -368,7 +402,6 @@ export default function DebugLogs({
             <Field label="Steps" value={image.steps} />
             <Field label="Cache" value={image.cache} />
             <Field label="Image ID" value={image.imageId} />
-            <Field label="Planner time" value={snapshot.scenePrompt.planningTimeMs ? `${snapshot.scenePrompt.planningTimeMs} ms` : '—'} />
             <Field label="Client image time" value={image.clientDurationMs ? `${image.clientDurationMs} ms` : '—'} />
             <Field label="Server image time" value={image.serverDurationMs ? `${image.serverDurationMs} ms` : '—'} />
             <Field label="Image bytes" value={image.bytes} />

@@ -62,6 +62,8 @@ as Vercel Functions in `api/`, sharing all business logic through `lib/personapl
 
 - `api/story.js`
 - `api/story/reply.js`
+- `api/cast-memory.js`
+- `api/language-assist.js`
 - `api/scene-prompt.js`
 - `api/scene-image.js`
 - `api/health.js`
@@ -185,11 +187,17 @@ src/styles.css                 visual system and responsive layout
 
 - `GET /api/health` — server, model, and scene-image configuration status.
 - `POST /api/story` — body `{ prompt }`; returns `{ story, characters }` including `visualPrompt`.
-- `POST /api/story/reply` — body `{ story, characters, messages }`; returns
-  `{ narration, visualPrompt, messages }`.
-- `POST /api/scene-prompt` — body `{ story, characters, messages }`; returns
+- `POST /api/story/reply` — body
+  `{ story, characters, messages, activeCharacterIds, memory, languageModel }`; returns the cast
+  reply envelope with `{ narration, visualPrompt, presentCharacterIds, environment, sceneShift,
+  identityLocks, activeCharacterIds, memoryUpdate, castUpdates, messages, meta }`. The image prompt
+  and scene continuity now come back with the reply instead of a separate planning call. An
+  explicit `presentCharacterIds: []` means the frame has no people.
+- `POST /api/cast-memory` — body `{ story, characters, messages, memory, languageModel }`; compacts
+  archived events into the plain-language `memory.bank` string returned as `{ bank, meta }`.
+- `POST /api/scene-prompt` — deprecated compatibility endpoint; returns
   `{ visualPrompt, presentCharacterIds, environment, sceneShift, identityLocks, meta }` from the
-  visual director. An explicit `presentCharacterIds: []` means the frame has no people.
+  visual director. The normal chat flow no longer calls it.
 - `POST /api/scene-image` — body
   `{ prompt, identityLocks, settingContext, environment, sceneShift, previousPrompt, imageModel }`;
   returns a 720×1280 PNG from Z-Image-Turbo (Modal or RunPod), plus debug headers with the final
