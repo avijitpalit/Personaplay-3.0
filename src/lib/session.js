@@ -3,59 +3,6 @@ import { faceEmojiOnly } from '../../lib/emojis.mjs';
 
 const STORAGE_KEY = 'personaplay.session.v1';
 
-const WARDROBE_COLORS =
-  /\b(?:black|white|ivory|cream|navy|blue|teal|green|olive|red|maroon|burgundy|pink|rose|yellow|gold|silver|grey|gray|charcoal|brown|tan|camel|beige|purple|violet|orange|indigo|denim|pastel|dark|light|bright|pale|deep)\b/i;
-const WARDROBE_PALETTES = [
-  { top: 'ivory', bottom: 'navy', main: 'black', outer: 'charcoal' },
-  { top: 'charcoal', bottom: 'black', main: 'burgundy', outer: 'camel' },
-  { top: 'white', bottom: 'navy', main: 'white', outer: 'black' },
-  { top: 'olive', bottom: 'black', main: 'olive', outer: 'tan' },
-  { top: 'dusty rose', bottom: 'charcoal', main: 'dusty rose', outer: 'black' },
-  { top: 'black', bottom: 'indigo', main: 'black', outer: 'cream' },
-  { top: 'powder blue', bottom: 'navy', main: 'powder blue', outer: 'grey' },
-  { top: 'cream', bottom: 'brown', main: 'cream', outer: 'navy' }
-];
-
-function stableHash(value) {
-  let hash = 2166136261;
-  for (const character of String(value || '')) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Math.abs(hash);
-}
-
-function canonicalOutfit(value, seed) {
-  const clean = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!clean || WARDROBE_COLORS.test(clean)) return clean;
-
-  const palette = WARDROBE_PALETTES[stableHash(seed) % WARDROBE_PALETTES.length];
-  const clauses = [];
-  if (/\b(?:blouse|shirt|top|tee|t-shirt|sweater|kurta|kurti|tunic)\b/i.test(clean)) {
-    clauses.push(`top ${palette.top}`);
-  }
-  if (/\b(?:skirt|trousers|pants|jeans|leggings|shorts|salwar|chinos)\b/i.test(clean)) {
-    clauses.push(`bottom ${palette.bottom}`);
-  }
-  if (/\b(?:dress|saree|sari|gown|lehenga|kimono|abaya|kaftan)\b/i.test(clean)) {
-    clauses.push(`main garment ${palette.main}`);
-  }
-  if (/\b(?:blazer|jacket|coat|overcoat|cardigan|hoodie)\b/i.test(clean)) {
-    clauses.push(`outer layer ${palette.outer}`);
-  }
-  if (/\b(?:shoes|boots|sandals|heels|sneakers)\b/i.test(clean)) {
-    clauses.push('footwear black');
-  }
-  if (/\b(?:glasses|spectacles)\b/i.test(clean)) {
-    clauses.push('frames black');
-  }
-  if (clauses.length === 0) {
-    clauses.push(`primary garment ${palette.top}`, `secondary garment ${palette.bottom}`);
-  }
-
-  return `${clean.replace(/[.\s]+$/, '')}. Fixed color palette (keep these exact colors): ${clauses.join('; ')}.`;
-}
-
 export const DEFAULT_PROTAGONIST = {
   age: '22',
   gender: 'man',
@@ -121,12 +68,7 @@ export function normalizeCharacter(character) {
     age: String(character.age || 'Unknown'),
     gender: character.gender || genderForPronouns(pronouns),
     pronouns,
-    outfit: addExposureDetails(
-      canonicalOutfit(
-        character.outfit || 'Practical clothing suited to the scene.',
-        character.id || character.name
-      )
-    ),
+    outfit: addExposureDetails(character.outfit || 'Practical clothing suited to the scene.'),
     emotion: character.emotion || 'guarded',
     memoryStrength: Math.min(5, Math.max(1, Math.round(Number(character.memoryStrength) || 3))),
     activeAtOpening: character.activeAtOpening !== false,
