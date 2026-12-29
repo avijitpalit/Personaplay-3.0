@@ -130,7 +130,8 @@ retry button can be used. `server.mjs` is only the local/VPS server and is not u
   replies, and image prompting, with automatic retries for truncated or malformed responses.
 - **Image model picker:** a **Settings** panel is available from the landing page and from the
   chat header (beside **Logs**). It contains a saved dropdown choosing Modal/RunPod Z-Image-Turbo,
-  Venice Z-Image-Turbo, Venice Krea 2 Turbo, Venice Chroma, or Kie.ai Z-Image. All output is
+  Venice Z-Image-Turbo, Venice Krea 2 Turbo, Venice Chroma, Kie.ai Z-Image, or Kie.ai MiniMax H3
+  Image. All output is
   normalized to 720×1280 (9:16). Changing the model repaints the current scene with the same prompt
   and identity locks.
 - **Live debug snapshot:** a **Logs** button in the top bar opens a consolidated, variable-first

@@ -34,6 +34,12 @@ export const IMAGE_MODELS = [
     label: 'Z-Image · Kie.ai',
     provider: 'Kie.ai',
     description: 'Kie.ai Z-Image jobs. Uses 9:16 output with the NSFW checker disabled; queued jobs can take longer.'
+  },
+  {
+    id: 'kie-minimax-h3-image',
+    label: 'Minimax H3 Image - Kie',
+    provider: 'Kie.ai',
+    description: 'Kie.ai MiniMax H3 Image jobs at 9:16. Slower than Z-Image, with higher-detail output resized to 720×1280.'
   }
 ];
 
