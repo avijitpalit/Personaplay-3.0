@@ -39,7 +39,13 @@ export const IMAGE_MODELS = [
     id: 'kie-minimax-h3-image',
     label: 'Minimax H3 Image - Kie',
     provider: 'Kie.ai',
-    description: 'Kie.ai MiniMax H3 Image jobs at 9:16. Slower than Z-Image, with higher-detail output resized to 720×1280.'
+    description: 'Kie.ai MiniMax H3 Image jobs at 9:16 in 1K, with prompt expansion off. Slower than Z-Image; resized to 720×1280.'
+  },
+  {
+    id: 'kie-minimax-h3-image-2k',
+    label: 'Minimax H3 Image 2K - Kie',
+    provider: 'Kie.ai',
+    description: 'The same Kie.ai MiniMax H3 Image endpoint at 2K, with prompt expansion off. Higher detail before resizing to 720×1280.'
   }
 ];
 
