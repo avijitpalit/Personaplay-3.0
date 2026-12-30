@@ -4,7 +4,13 @@ import Generating from './components/Generating.jsx';
 import Chat from './components/Chat.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import { compactCastMemory, createStory, continueStory } from './lib/api.js';
-import { loadImageModel, saveImageModel } from './lib/imageModels.js';
+import {
+  imageModelNeedsReference,
+  loadImageModel,
+  loadReferenceImage,
+  saveImageModel,
+  saveReferenceImage
+} from './lib/imageModels.js';
 import { loadLanguageModel, saveLanguageModel } from './lib/languageModels.js';
 import {
   appendMemoryBank,
@@ -42,6 +48,7 @@ export default function App() {
   const [chatError, setChatError] = useState('');
   const [isReplying, setIsReplying] = useState(false);
   const [imageModel, setImageModel] = useState(loadImageModel);
+  const [referenceImage, setReferenceImage] = useState(loadReferenceImage);
   const [languageModel, setLanguageModel] = useState(loadLanguageModel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [logs, setLogs] = useState(() => [
@@ -485,6 +492,20 @@ export default function App() {
     });
   };
 
+  const handleReferenceImageChange = (nextReference) => {
+    const next = nextReference?.url
+      ? { url: nextReference.url, name: nextReference.name || '' }
+      : { url: '', name: '' };
+    setReferenceImage(next);
+    saveReferenceImage(next);
+    addLog({
+      scope: 'settings',
+      level: 'info',
+      message: next.url ? 'Reference image uploaded' : 'Reference image cleared',
+      details: next.url ? { url: next.url, name: next.name } : {}
+    });
+  };
+
   const handleLanguageModelChange = (nextModel) => {
     setLanguageModel(nextModel);
     saveLanguageModel(nextModel);
@@ -503,6 +524,8 @@ export default function App() {
       onImageModelChange={handleImageModelChange}
       languageModel={languageModel}
       onLanguageModelChange={handleLanguageModelChange}
+      referenceImage={referenceImage}
+      onReferenceImageChange={handleReferenceImageChange}
       onClose={() => setSettingsOpen(false)}
     />
   );
@@ -526,6 +549,7 @@ export default function App() {
           onClearLogs={() => setLogs([])}
           onLog={addLog}
           imageModel={imageModel}
+          inputImageUrl={imageModelNeedsReference(imageModel) ? referenceImage.url : ''}
           languageModel={languageModel}
           onOpenSettings={() => setSettingsOpen(true)}
         />

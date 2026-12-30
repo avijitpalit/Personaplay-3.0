@@ -10,7 +10,8 @@ import {
   createScenePromptResponse,
   createStoryResponse,
   getHealthPayload,
-  toHttpError
+  toHttpError,
+  uploadImageResponse
 } from './lib/personaplay-core.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,29 @@ app.post('/api/scene-image', async (req, res, next) => {
     next(error);
   }
 });
+
+app.post(
+  '/api/upload-image',
+  express.raw({ type: () => true, limit: '21mb' }),
+  async (req, res, next) => {
+    try {
+      const rawName = String(req.headers['x-file-name'] || '');
+      let fileName = rawName;
+      try {
+        fileName = decodeURIComponent(rawName);
+      } catch {
+        // Keep the raw header value.
+      }
+      const result = await uploadImageResponse({
+        buffer: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+        fileName
+      });
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 if (isProduction) {
   const distDir = path.join(__dirname, 'dist');

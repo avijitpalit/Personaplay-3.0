@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { imageModelNeedsReference } from '../lib/imageModels.js';
 
 const EMPTY_LAYERS = ['', ''];
 
@@ -18,6 +19,7 @@ export default function SceneBackdrop({
   sceneShift = 'continue',
   previousPrompt = '',
   imageModel = 'modal-z-image-turbo',
+  inputImageUrl = '',
   refreshKey = 0,
   turn,
   onActiveImage,
@@ -40,6 +42,19 @@ export default function SceneBackdrop({
   useEffect(() => {
     if (typeof prompt !== 'string' || !prompt.trim()) {
       updateStatus('idle');
+      return undefined;
+    }
+
+    if (imageModelNeedsReference(imageModel) && !inputImageUrl) {
+      requestRef.current += 1;
+      updateStatus('needs-input');
+      onLog?.({
+        scope: 'image',
+        level: 'info',
+        turn,
+        message: 'Scene image waiting for a reference image',
+        details: { imageModel, endpoint: '/api/scene-image' }
+      });
       return undefined;
     }
 
@@ -67,6 +82,7 @@ export default function SceneBackdrop({
         sceneShift,
         previousPrompt,
         imageModel,
+        inputImageUrl,
         requestedModel: imageModel
       }
     });
@@ -83,7 +99,8 @@ export default function SceneBackdrop({
             environment,
             sceneShift,
             previousPrompt,
-            imageModel
+            imageModel,
+            inputImageUrl
           }),
           signal: controller.signal
         });
@@ -118,6 +135,7 @@ export default function SceneBackdrop({
           settingContext,
           environment,
           previousPrompt,
+          inputImageUrl,
           requestedModel: imageModel,
           durationMs: Math.round(performance.now() - started)
         };
@@ -198,6 +216,7 @@ export default function SceneBackdrop({
             error: { name: error?.name, message: error?.message },
             requestPrompt: prompt,
             settingContext,
+            inputImageUrl,
             requestedModel: imageModel
           }
         });
@@ -208,7 +227,7 @@ export default function SceneBackdrop({
       cancelled = true;
       controller.abort();
     };
-  }, [prompt, identityLocks, settingContext, environment, sceneShift, previousPrompt, imageModel, refreshKey]);
+  }, [prompt, identityLocks, settingContext, environment, sceneShift, previousPrompt, imageModel, inputImageUrl, refreshKey]);
 
   useEffect(() => () => {
     for (const timer of timersRef.current) window.clearTimeout(timer);

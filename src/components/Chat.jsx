@@ -5,6 +5,7 @@ import {
   BookOpen,
   Eye,
   EyeOff,
+  ImageUp,
   Languages,
   LoaderCircle,
   Menu,
@@ -262,6 +263,7 @@ export default function Chat({
   onClearLogs,
   onLog,
   imageModel,
+  inputImageUrl = '',
   languageModel,
   onOpenSettings
 }) {
@@ -440,12 +442,24 @@ export default function Chat({
           sceneShift={session.sceneShift || 'continue'}
           previousPrompt={session.scenePreviousImagePrompt || ''}
           imageModel={imageModel}
+          inputImageUrl={inputImageUrl}
           refreshKey={sceneImageRefreshKey}
           turn={sceneTurn}
           onActiveImage={setSceneImageUrl}
           onStatusChange={setSceneImageStatus}
           onLog={onLog}
         />
+
+        {sceneImageStatus === 'needs-input' && (
+          <button
+            className="scene-status scene-status--action"
+            type="button"
+            onClick={onOpenSettings}
+          >
+            <ImageUp size={13} aria-hidden="true" />
+            <span>Add a reference image in Settings</span>
+          </button>
+        )}
 
         {(sceneImageStatus === 'loading' || sceneImageStatus === 'refreshing') && (
           <div className="scene-status" role="status" aria-live="polite">

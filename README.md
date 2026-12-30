@@ -129,8 +129,9 @@ subject to the deployment plan's function-duration cap; the retry button can be 
   replies, and image prompting, with automatic retries for truncated or malformed responses.
 - **Image model picker:** a **Settings** panel is available from the landing page and from the
   chat header (beside **Logs**). It contains a saved dropdown choosing Modal/RunPod Z-Image-Turbo,
-  Venice Z-Image-Turbo, Venice Krea 2 Turbo, Venice Chroma, Kie.ai Z-Image, or Kie.ai MiniMax H3
-  Image in 1K or 2K. All output is
+  Venice Z-Image-Turbo, Venice Krea 2 Turbo, Venice Chroma, Kie.ai Z-Image, Kie.ai MiniMax H3
+  Image in 1K or 2K, or Kie.ai MiniMax H3 Image Edit. The edit model shows an upload field in
+  Settings; the uploaded reference becomes its Input reference (`<Picture 1>`). All output is
   normalized to 720×1280 (9:16). Changing the model repaints the current scene with the same prompt
   and identity locks.
 - **Live debug snapshot:** a **Logs** button in the top bar opens a consolidated, variable-first
@@ -160,6 +161,11 @@ The default Modal endpoint is configured with `SCENE_IMAGE_URL`. The optional Ru
 RunPod is queued, so it polls the job status until the image finishes or fails; image providers have
 no server-side generation deadline. Select it from **Settings**; the choice is stored in the browser
 and applies to the opening image and every subsequent repaint.
+
+Kie.ai models use `KIE_API_KEY` (and optional `KIE_API_URL`, `KIE_UPLOAD_URL`). MiniMax H3 Image Edit
+requires a reference image: Settings uploads it to `POST /api/upload-image`, which proxies Kie's
+file-stream upload server-side and returns a downloadable URL used as the job's `image_urls` input.
+The reference URL is saved in `localStorage` beside the model preference.
 
 ## Project structure
 
@@ -199,20 +205,25 @@ src/styles.css                 visual system and responsive layout
   `{ visualPrompt, presentCharacterIds, environment, sceneShift, identityLocks, meta }` from the
   visual director. The normal chat flow no longer calls it.
 - `POST /api/scene-image` — body
-  `{ prompt, identityLocks, settingContext, environment, sceneShift, previousPrompt, imageModel }`;
-  returns a 720×1280 PNG from Z-Image-Turbo (Modal or RunPod), plus debug headers with the final
-  styled prompt, dimensions, cache status, model, scene shift, and timing. `settingContext` carries
-  the story's country/region and era into the final prompt. `environment` and `previousPrompt` are
+  `{ prompt, identityLocks, settingContext, environment, sceneShift, previousPrompt, imageModel,
+  inputImageUrl }`;
+  returns a 720×1280 PNG from the selected provider, plus debug headers with the final styled
+  prompt, dimensions, cache status, model, scene shift, and timing. `settingContext` carries the
+  story's country/region and era into the final prompt. `environment` and `previousPrompt` are
   background continuity references; `sceneShift: 'new-location'` tells the composer to ignore them
-  and rebuild the place from the new prompt.
+  and rebuild the place from the new prompt. `inputImageUrl` is required for
+  `kie-minimax-h3-image-edit` and must be an `http(s)` URL.
+- `POST /api/upload-image` — raw image body with `Content-Type` set to the image MIME type and an
+  optional URL-encoded `X-File-Name` header; proxies Kie's file-stream upload and returns
+  `{ url, fileName, size, mimeType }`.
 
 Messages have `type` values of `narration`, `character`, or `user`. Character messages carry a
 `characterId` from the cast.
 
 ## Notes
 
-- The browser never talks to Venice or Modal directly. All inference is proxied through
-  `server.mjs`; the Venice key stays server-side.
+- The browser never talks to Venice, Modal, RunPod, or Kie directly. All inference and Kie image
+  uploads are proxied through `server.mjs`; provider keys stay server-side.
 - Generated scene images are cached by a hash of the fully composed prompt (including identity
   locks and background continuity) in `.cache/scene-images/`, so refreshes and repeat prompts load
   instantly without spending GPU time. Image prompts are wrapped in a realism-first photographic

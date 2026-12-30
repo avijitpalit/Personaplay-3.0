@@ -59,3 +59,38 @@ export function createScenePrompt({ story, characters, messages, activeCharacter
 export function languageAssist({ action, text, languageModel }, { signal } = {}) {
   return request('/api/language-assist', { action, text, languageModel }, { signal });
 }
+
+export async function uploadReferenceImage(file, { signal } = {}) {
+  let response;
+  try {
+    response = await fetch('/api/upload-image', {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-File-Name': encodeURIComponent(file.name || 'reference')
+      },
+      body: file,
+      signal
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw new ApiError('Could not reach the server to upload the image.', 'network_error');
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // The error below covers an empty or non-JSON response.
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      data?.error?.message || 'The reference image could not be uploaded.',
+      data?.error?.code || 'request_failed',
+      response.status
+    );
+  }
+
+  return data;
+}
