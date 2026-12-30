@@ -168,7 +168,7 @@ export function identityLocksFor(characters, presentCharacterIds) {
       const outfitText = character.outfit.replace(/[.\s]+$/, '');
       const gender = character.gender || genderForPronouns(character.pronouns);
       const outfit = outfitText
-        ? ` WARDROBE LOCK: ${outfitText}. Keep the same garments and exact colors unless the latest beat explicitly changes them.`
+        ? ` WARDROBE LOCK: ${outfitText}. Keep the same garments and colors unless the scene moves to a new day/occasion or the latest beat changes them.`
         : '';
       return `${character.name} — ${character.age}, ${character.pronouns}, ${gender}${background ? `, ${background}` : ''}. AGE LOCK: must read as ${character.age}, with age-appropriate facial structure, skin texture, and proportions; never de-age. Immutable physical identity (same face and body in every image): ${appearance}.${outfit}`;
     })
