@@ -39,12 +39,12 @@ async function request(path, body, { signal } = {}) {
   return data;
 }
 
-export function createStory(prompt, { signal, languageModel } = {}) {
-  return request('/api/story', { prompt, languageModel }, { signal });
+export function createStory(prompt, { signal, languageModel, imageModel } = {}) {
+  return request('/api/story', { prompt, languageModel, imageModel }, { signal });
 }
 
-export function continueStory({ story, characters, messages, activeCharacterIds, memory, languageModel }, { signal } = {}) {
-  return request('/api/story/reply', { story, characters, messages, activeCharacterIds, memory, languageModel }, { signal });
+export function continueStory({ story, characters, messages, activeCharacterIds, memory, languageModel, imageModel }, { signal } = {}) {
+  return request('/api/story/reply', { story, characters, messages, activeCharacterIds, memory, languageModel, imageModel }, { signal });
 }
 
 export function compactCastMemory({ story, characters, messages, memory, languageModel }, { signal } = {}) {
@@ -52,8 +52,8 @@ export function compactCastMemory({ story, characters, messages, memory, languag
 }
 
 // Kept for API compatibility; the normal chat flow now receives its visual prompt with the reply.
-export function createScenePrompt({ story, characters, messages, activeCharacterIds, languageModel }, { signal } = {}) {
-  return request('/api/scene-prompt', { story, characters, messages, activeCharacterIds, languageModel }, { signal });
+export function createScenePrompt({ story, characters, messages, activeCharacterIds, languageModel, imageModel }, { signal } = {}) {
+  return request('/api/scene-prompt', { story, characters, messages, activeCharacterIds, languageModel, imageModel }, { signal });
 }
 
 export function languageAssist({ action, text, languageModel }, { signal } = {}) {

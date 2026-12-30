@@ -128,7 +128,8 @@ export default function App() {
     try {
       const result = await createStory(prompt, {
         signal: controller.signal,
-        languageModel
+        languageModel,
+        imageModel
       });
       if (controller.signal.aborted) return;
 
@@ -278,7 +279,8 @@ export default function App() {
           messages: workingSnapshot.messages,
           activeCharacterIds: workingSnapshot.activeCharacterIds,
           memory: workingSnapshot.memory,
-          languageModel
+          languageModel,
+          imageModel
         },
         { signal: controller.signal }
       );
