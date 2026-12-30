@@ -37,7 +37,6 @@ SCENE_IMAGE_HEIGHT=1280
 SCENE_IMAGE_STEPS=9
 RUNPOD_API_KEY=your_runpod_api_key
 RUNPOD_ZIMAGE_ENDPOINT=https://api.runpod.ai/v2/z-image-turbo
-RUNPOD_TIMEOUT_MS=48000
 ```
 
 `VENICE_MODEL` accepts any Venice chat model. The default is the model from the supplied example,
@@ -80,12 +79,12 @@ SCENE_IMAGE_HEIGHT=1280
 SCENE_IMAGE_STEPS=9
 RUNPOD_API_KEY=your_runpod_api_key
 RUNPOD_ZIMAGE_ENDPOINT=https://api.runpod.ai/v2/z-image-turbo
-RUNPOD_TIMEOUT_MS=48000
 ```
 
 `vercel.json` raises the function limit to 60 seconds because photoreal scene generation can take
-15–45 seconds. On a Vercel plan with a lower function-duration cap, image requests may time out; the
-retry button can be used. `server.mjs` is only the local/VPS server and is not used by Vercel.
+15–45 seconds. The local/VPS server has no generation deadline, but hosted Vercel functions remain
+subject to the deployment plan's function-duration cap; the retry button can be used.
+`server.mjs` is only the local/VPS server and is not used by Vercel.
 
 ## What it does
 
@@ -158,8 +157,8 @@ retry button can be used. `server.mjs` is only the local/VPS server and is not u
 
 The default Modal endpoint is configured with `SCENE_IMAGE_URL`. The optional RunPod endpoint uses
 `RUNPOD_API_KEY` and `RUNPOD_ZIMAGE_ENDPOINT` (default `https://api.runpod.ai/v2/z-image-turbo`).
-RunPod is queued, so it polls the job status and can take longer; `RUNPOD_TIMEOUT_MS` caps the
-server-side wait (default `48000`). Select it from **Settings**; the choice is stored in the browser
+RunPod is queued, so it polls the job status until the image finishes or fails; image providers have
+no server-side generation deadline. Select it from **Settings**; the choice is stored in the browser
 and applies to the opening image and every subsequent repaint.
 
 ## Project structure
